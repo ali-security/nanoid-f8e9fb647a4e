@@ -120,6 +120,21 @@ for (let type of ['node', 'browser']) {
     is(nanoidA(10), 'aaaaaaaaaa')
   })
 
+  test(`${type} / customAlphabet / is ready for 0 and negative size`, () => {
+    is(customAlphabet('abc')(0), '')
+    is(customAlphabet('abc', 0)(), '')
+    is(customAlphabet('abc')(-1), '')
+    is(customAlphabet('abc', 5)(-1), '')
+    is(customAlphabet('abc', -5)(), '')
+    // `NaN` is not `> 0`, so the guard refuses it instead of looping forever
+    is(customAlphabet('abc')(NaN), '')
+    is(customAlphabet('abc', NaN)(), '')
+    // `ab` fills the bitmask, so no byte is ever refused and the loop can
+    // never leave `id` empty to exit by accident
+    is(customAlphabet('ab')(0), '')
+    is(customAlphabet('ab', 0)(), '')
+  })
+
   test(`${type} / customRandom / supports generator`, () => {
     let sequence = [2, 255, 3, 7, 7, 7, 7, 7, 0, 1]
     function fakeRandom(size) {
@@ -133,6 +148,11 @@ for (let type of ['node', 'browser']) {
     let nanoid18 = customRandom('abcde', 18, fakeRandom)
     is(nanoid4(), 'adca')
     is(nanoid18(), 'cbadcbadcbadcbadcc')
+  })
+
+  test(`${type} / customRandom / is ready for 0 size`, () => {
+    let nanoid0 = customRandom('abc', 5, size => new Uint8Array(size))
+    is(nanoid0(0), '')
   })
 
   test(`${type} / urlAlphabet / is string`, () => {
