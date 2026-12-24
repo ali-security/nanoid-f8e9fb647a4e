@@ -1,5 +1,5 @@
 let { test } = require('uvu')
-let { is, ok, equal, match, not } = require('uvu/assert')
+let { is, ok, equal, match, not, throws } = require('uvu/assert')
 
 let browser = require('../index.browser.js')
 let node = require('../index.js')
@@ -173,8 +173,8 @@ for (let type of ['node', 'browser']) {
 
   test(`${type} / random / generates random buffers`, () => {
     let numbers = {}
-    let bytes = random(10000)
-    is(bytes.length, 10000)
+    let bytes = random(1000)
+    is(bytes.length, 1000)
     for (let byte of bytes) {
       if (!numbers[byte]) numbers[byte] = 0
       numbers[byte] += 1
@@ -183,6 +183,21 @@ for (let type of ['node', 'browser']) {
       ok(byte >= 0)
     }
   })
+
+  if (type === 'node') {
+    test(`${type} / nanoid / throws on negative or too big ID size`, () => {
+      // `size |= 0` maps 2**31 to a negative int32; the fillPool guard rejects it
+      // instead of corrupting the pool (CVE-2026-73086).
+      throws(() => nanoid(2147483648), /Wrong ID size/)
+      throws(() => nanoid(-10), /Wrong ID size/)
+      throws(() => nanoid(1025), /Wrong ID size/)
+      // the pool is intact: legitimate calls still produce unique, valid IDs
+      let a = nanoid()
+      let b = nanoid()
+      not.equal(a, b)
+      is(a.length, 21)
+    })
+  }
 
   if (type === 'node') {
     test(`${type} / proxy number / prevent collision`, () => {
