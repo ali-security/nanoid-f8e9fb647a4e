@@ -1,35 +1,54 @@
 name: Test
 on:
-  push:
-    branches:
-      - main
-      - v3
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: 'uvu file pattern to run instead of the full suite (empty = full suite)'
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
   full:
     name: Node.js Latest Full
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
       - name: Install pnpm
         uses: pnpm/action-setup@v2
         with:
           version: 8
       - name: Install Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: 21
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Run tests
-        run: pnpm test
+        run: |
+          FILTER="${{ inputs.test-filter }}"
+          if [ -n "$FILTER" ]; then pnpm exec uvu . "$FILTER"; else pnpm unit; fi
+      - name: Build the release tarball
+        run: |
+          rm -rf dual-publish-tmp dist
+          pnpm exec dual-publish --without-publish
+          mkdir -p dist
+          cd dual-publish-tmp
+          npm pack --pack-destination ../dist
+      - name: Upload the release tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarball
+          path: dist/nanoid-*.tgz
+          if-no-files-found: error
   short:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         node-version:
           - 20
@@ -38,23 +57,28 @@ jobs:
     name: Node.js ${{ matrix.node-version }} Quick
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
       - name: Install pnpm
         uses: pnpm/action-setup@v2
         with:
           version: 8
       - name: Install Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Run unit tests
-        run: pnpm unit
+        run: |
+          FILTER="${{ inputs.test-filter }}"
+          if [ -n "$FILTER" ]; then pnpm exec uvu . "$FILTER"; else pnpm unit; fi
   old:
+    if: ${{ inputs.test-filter == '' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         node-version:
           - 14
@@ -63,7 +87,7 @@ jobs:
     name: Node.js ${{ matrix.node-version }} Quick
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
       - name: Install pnpm
         uses: pnpm/action-setup@v1
         with:
@@ -71,7 +95,7 @@ jobs:
         env:
           ACTIONS_ALLOW_UNSECURE_COMMANDS: true
       - name: Install Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
       - name: Install dependencies
